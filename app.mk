@@ -28,6 +28,15 @@ define check_roku_device
 	@curl -sf --user $(USERPASS) --digest http://$(DEV_TARGET) >/dev/null || (echo "ERROR: Developer mode not enabled or wrong password"; exit 1)
 endef
 
+# Zips the build dir into ARCHIVE_FILE afresh - zip adds to an archive that's there, so a file deleted or renamed since the last build
+# would otherwise stay in the package (and the device then fails to compile, e.g. "SUB or FUNCTION defined twice"). PNGs are stored
+# uncompressed, as they're compressed already.
+define zip_app
+	@rm -f "$(ARCHIVE_FILE)"
+	@cd $(BUILD_DIR) && zip -0rq "$(ARCHIVE_FILE)" . -i "*.png" $(ZIP_EXCLUDE)
+	@cd $(BUILD_DIR) && zip -9rq "$(ARCHIVE_FILE)" . -x "*~" -x "*.png" -x "makefile" $(ZIP_EXCLUDE)
+endef
+
 define build_app
 	@echo "Building $(APP_PACKAGE_NAME)..."
 	@mkdir -p $(BUILD_DIR)
@@ -43,8 +52,7 @@ define build_app
 	fi
 	@find $(BUILD_DIR) -name "*.md" -delete
 	@find $(BUILD_DIR) -name "*.map" -delete
-	@cd $(BUILD_DIR) && zip -0rq "$(ARCHIVE_FILE)" . -i "*.png" $(ZIP_EXCLUDE)
-	@cd $(BUILD_DIR) && zip -9rq "$(ARCHIVE_FILE)" . -x "*~" -x "*.png" -x "makefile" $(ZIP_EXCLUDE)
+	$(call zip_app)
 endef
 
 # Clean targets
@@ -73,8 +81,7 @@ build-dev-zip: build-clean
 	@mkdir -p $(ARCHIVE_DIR)
 	@chmod 755 $(ARCHIVE_DIR)
 	$(call build_app_dev,)
-	@cd $(BUILD_DIR) && zip -0rq "$(ARCHIVE_FILE)" . -i "*.png" $(ZIP_EXCLUDE)
-	@cd $(BUILD_DIR) && zip -9rq "$(ARCHIVE_FILE)" . -x "*~" -x "*.png" -x "makefile" $(ZIP_EXCLUDE)
+	$(call zip_app)
 	@echo "Dev build complete"
 
 define build_app_dev
